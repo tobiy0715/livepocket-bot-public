@@ -16,7 +16,11 @@ function assert(condition, message) {
 function verifyPatchedSource(text, label) {
   const processStart = text.indexOf("async function processSubmittedUrls(");
   const start = text.indexOf(marker, processStart);
-  const end = text.indexOf("for (\n      const result of messageResults", start);
+  const loopMatch = start >= 0
+    ? /for\s*\(\s*const\s+result\s+of\s+messageResults/.exec(text.slice(start))
+    : null;
+  const loopAnchor = loopMatch ? start + loopMatch.index : -1;
+  const end = loopAnchor >= 0 ? text.lastIndexOf("\n", loopAnchor) + 1 : -1;
   assert(processStart >= 0 && start > processStart && end > start, label + ": normalized reaction block missing");
   const block = text.slice(start, end);
   assert(!block.includes("addReaction("), label + ": source URL status reaction addition remains");
