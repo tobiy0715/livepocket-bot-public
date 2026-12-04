@@ -13,10 +13,10 @@ if (source.includes(MARKER)) {
 const processStart = source.indexOf("async function processSubmittedUrls(");
 if (processStart < 0) throw new Error(MARKER + ": processSubmittedUrls missing");
 
-// The preceding production patch ROUTER_SINGLE_STATUS_REACTION_V1 replaces
-// the old resultTypeOrder/messageResults reaction loop with reactionPriority.
 // Support both the production post-rewrite block and the baseline block used by PR CI.
-const reactionStart = source.indexOf("    const reactionPriority = [", processStart);
+const rewrittenReactionStart = source.indexOf("    const reactionPriority = [", processStart);
+const baselineReactionStart = source.indexOf("    const uniqueResultTypes =", processStart);
+const reactionStart = rewrittenReactionStart >= 0 ? rewrittenReactionStart : baselineReactionStart;
 const resultLoopStart = source.indexOf("    for (\n      const result of messageResults", reactionStart);
 if (reactionStart < 0 || resultLoopStart < 0 || resultLoopStart <= reactionStart) {
   throw new Error(
