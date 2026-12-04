@@ -61,7 +61,11 @@ const replacement = [
 
 source = source.slice(0, reactionStart) + replacement + source.slice(resultLoopStart);
 const verifyStart = source.indexOf(MARKER, processStart);
-const verifyEnd = source.indexOf("    for (\n      const result of messageResults", verifyStart);
+const verifyLoopMatch = verifyStart >= 0
+  ? /for\s*\(\s*const\s+result\s+of\s+messageResults/.exec(source.slice(verifyStart))
+  : null;
+const verifyLoopAnchor = verifyLoopMatch ? verifyStart + verifyLoopMatch.index : -1;
+const verifyEnd = verifyLoopAnchor >= 0 ? source.lastIndexOf("\n", verifyLoopAnchor) + 1 : -1;
 if (verifyStart < 0 || verifyEnd <= verifyStart) throw new Error(MARKER + ": post-patch boundaries missing");
 const reactionBlock = source.slice(verifyStart, verifyEnd);
 if (reactionBlock.includes("addReaction(") ||
