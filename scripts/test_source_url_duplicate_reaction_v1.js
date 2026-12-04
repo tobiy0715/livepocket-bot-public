@@ -8,20 +8,17 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-assert(source.includes(marker), "normalization marker missing");
-assert(
-  source.includes('result.type === "DUPLICATE" ? REACTIONS.SUCCESS : result.emoji'),
-  "duplicate source URL must display SUCCESS marker"
-);
-assert(
-  source.includes("await removeReaction(getMessageSourceChannelId(message), message.id, REACTIONS.DUPLICATE);"),
-  "stale bot-owned duplicate reaction cleanup missing"
-);
+const start = source.indexOf(marker);
+const end = source.indexOf("    for (\n      const result of messageResults", start);
+assert(start >= 0 && end > start, "normalized source reaction block missing");
+const block = source.slice(start, end);
+
+assert(!block.includes("addReaction("), "source URL status reactions must remain disabled");
+assert(!block.includes("result.emoji"), "source URL status emoji must not be added");
+const cleanup = "await removeReaction(getMessageSourceChannelId(message), message.id, REACTIONS.DUPLICATE);";
+assert(block.split(cleanup).length - 1 === 1, "bot-owned stale duplicate reaction cleanup must appear exactly once");
+assert(block.includes("createPointResult(type)"), "internal result and points processing must remain");
+assert(block.includes("REACTIONS.PENDING"), "existing pending reaction cleanup must remain");
 assert(source.includes("async function processSubmittedUrls("), "Router submission processor missing");
-assert(
-  !source.includes("await addReaction(getMessageSourceChannelId(message), message.id, result.emoji);"),
-  "legacy raw result emoji call must not remain"
-);
-const call = "await addReaction(getMessageSourceChannelId(message), message.id, sourceStatusEmoji);";
-assert(source.split(call).length - 1 === 1, "normalized source reaction call must appear exactly once");
+
 console.log("SOURCE_URL_REACTION_DUPLICATE_NORMALIZATION_V1_TEST: PASS");
