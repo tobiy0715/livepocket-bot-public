@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const source = fs.readFileSync("bot/index.js", "utf8");
+const patchSource = fs.readFileSync("scripts/patch_source_url_duplicate_reaction_v1.js", "utf8");
 const marker = "SOURCE_URL_REACTION_DUPLICATE_NORMALIZATION_V1";
 
 function assert(condition, message) {
@@ -24,5 +25,8 @@ assert(block.indexOf(cleanup) > loopEnd, "duplicate cleanup must run once after 
 assert(block.includes("createPointResult(type)"), "internal result and points processing must remain");
 assert(block.includes("REACTIONS.PENDING"), "existing pending reaction cleanup must remain");
 assert(source.includes("async function processSubmittedUrls("), "Router submission processor missing");
+// Regression guard: nested async helpers must not truncate aggregation-anchor search.
+assert(patchSource.includes("const scope = source.slice(scopeOffset);"), "patch must scan from processor start through remaining source");
+assert(!patchSource.includes("const processEnd"), "patch must not infer processor end from the next async function");
 
 console.log("SOURCE_URL_REACTION_DUPLICATE_NORMALIZATION_V1_TEST: PASS");
