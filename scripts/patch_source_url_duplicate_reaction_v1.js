@@ -27,7 +27,7 @@ if (start < 0 || end < 0 || end <= start) {
 
 const original = source.slice(start, end);
 for (const token of ["const resultTypeOrder = [", "uniqueResultTypes.includes(", "result.emoji"]) {
-  if (!original.includes(token)) {
+  if (token === "messageResults loop anchor" ? !/for\\s*\\(\\s*const\\s+result\\s+of\\s+messageResults\\s*\\)/.test(original) : !original.includes(token)) {
     throw new Error(MARKER + ": expected token missing: " + token);
   }
 }
