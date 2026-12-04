@@ -1,0 +1,47 @@
+name: Source URL reaction regression
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/patch_source_url_duplicate_reaction_v1.js"
+      - "scripts/test_source_url_duplicate_reaction_v1.js"
+      - ".github/workflows/source-url-reaction-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-url-reaction:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout private Router source
+        uses: actions/checkout@v4
+        with:
+          repository: tobiy0715/livepocket-bot
+          token: ${{ secrets.ROUTER_REPO_TOKEN }}
+          ref: main
+          path: router
+          fetch-depth: 0
+
+      - name: Checkout PR patch scripts
+        uses: actions/checkout@v4
+        with:
+          path: patch
+
+      - name: Restore verified Router baseline
+        working-directory: router
+        run: git checkout 786de5777873c6f649933eb3a804b4b62a06b3b7 -- bot/index.js
+
+      - name: Apply and test source URL reaction patch
+        working-directory: router
+        run: |
+          set -euo pipefail
+          cp ../patch/scripts/patch_source_url_duplicate_reaction_v1.js scripts/
+          cp ../patch/scripts/test_source_url_duplicate_reaction_v1.js scripts/
+          node --check scripts/patch_source_url_duplicate_reaction_v1.js
+          node scripts/patch_source_url_duplicate_reaction_v1.js
+          node --check scripts/test_source_url_duplicate_reaction_v1.js
+          node scripts/test_source_url_duplicate_reaction_v1.js
+          node --check bot/index.js
