@@ -331,7 +331,30 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$GAS_CAPTURE_URL"
-          curl --fail --location --silent --show-error --max-time 30 "$GAS_CAPTURE_URL" -o /tmp/livepocket_gas_response.json
+          response_tmp=/tmp/livepocket_gas_response.json
+          attempt=1
+          while [ "$attempt" -le 3 ]; do
+            http_status="000"
+            curl_exit=0
+            http_status=$(curl --location --silent --show-error --max-time 45 --output "$response_tmp" --write-out "%{http_code}" "$GAS_CAPTURE_URL") || curl_exit=$?
+            if [ "$curl_exit" -eq 0 ] && [[ "$http_status" =~ ^2[0-9][0-9]$ ]]; then
+              echo "GAS_PULL_HTTP_SUCCESS attempt=$attempt status=$http_status"
+              break
+            fi
+            echo "GAS_PULL_HTTP_RETRY attempt=$attempt/3 curl_exit=$curl_exit status=$http_status"
+            if [ "$attempt" -ge 3 ]; then
+              echo "GAS_PULL_HTTP_FAILED: retry limit reached"
+              exit 1
+            fi
+            if [ "$curl_exit" -ne 0 ]; then
+              case "$curl_exit" in 6|7|18|28|52|55|56) ;; *) echo "GAS_PULL_HTTP_NON_RETRYABLE_CURL_ERROR"; exit "$curl_exit" ;; esac
+            elif [[ ! "$http_status" =~ ^5[0-9][0-9]$ ]]; then
+              echo "GAS_PULL_HTTP_NON_RETRYABLE_STATUS=$http_status"
+              exit 1
+            fi
+            sleep "$((attempt * 2))"
+            attempt=$((attempt + 1))
+          done
           node <<'NODE'
           const fs = require('fs');
           const path = require('path');
