@@ -49,6 +49,7 @@ try {
   const baselineFixture = [
     "async function processSubmittedUrls() {",
     "  const messageResults = [createPointResult('SUCCESS')];",
+    "  messageResults.push(createPointResult('SUCCESS'));",
     "  const uniqueResultTypes = uniqueArray(messageResults.map(result => result.type));",
     "  const resultTypeOrder = ['SUCCESS', 'PENDING'];",
     "  for (const type of resultTypeOrder) {",
@@ -70,6 +71,7 @@ try {
   const rewrittenFixture = [
     "async function processSubmittedUrls() {",
     "  const messageResults = [createPointResult('SUCCESS')];",
+    "  messageResults.push(createPointResult('SUCCESS'));",
     "  // ROUTER_SINGLE_STATUS_REACTION_V1",
     "  const reactionPriority = ['SUCCESS', 'PENDING'];",
     "  let finalReactionType = nextPendingUrls.length > 0 ? 'PENDING' : '';",
