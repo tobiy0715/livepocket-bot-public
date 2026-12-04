@@ -11,16 +11,20 @@ if (source.includes(MARKER)) {
 }
 
 const processStart = source.indexOf("async function processSubmittedUrls(");
-const processEnd = source.indexOf("\nasync function ", processStart + 1);
+const processEnd = processStart >= 0
+  ? source.indexOf("\nasync function ", processStart + 1)
+  : -1;
+const scopeOffset = processStart >= 0 ? processStart : 0;
 const scopeEnd = processEnd >= 0 ? processEnd : source.length;
-const startMatch = processStart >= 0
-  ? /\bconst\s+resultTypeOrder\s*=\s*\[/.exec(source.slice(processStart, scopeEnd))
-  : null;
+const scope = source.slice(scopeOffset, scopeEnd);
+// Fall back to source-wide unique anchors when a generated Router snapshot
+// does not retain the processSubmittedUrls declaration verbatim.
+const startMatch = /\bconst\s+resultTypeOrder\s*=\s*\[/.exec(scope);
 const endMatch = startMatch
-  ? /for\s*\(\s*const\s+result\s+of\s+messageResults\s*\)/.exec(source.slice(processStart + startMatch.index, scopeEnd))
+  ? /for\s*\(\s*const\s+result\s+of\s+messageResults\s*\)/.exec(scope.slice(startMatch.index))
   : null;
-const start = startMatch ? processStart + startMatch.index : -1;
-const end = endMatch ? processStart + startMatch.index + endMatch.index : -1;
+const start = startMatch ? scopeOffset + startMatch.index : -1;
+const end = endMatch ? scopeOffset + startMatch.index + endMatch.index : -1;
 if (start < 0 || end < 0 || end <= start) {
   throw new Error(MARKER + ": result aggregation anchors not found in processSubmittedUrls; start=" + start + " end=" + end);
 }
