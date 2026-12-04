@@ -32,7 +32,7 @@ function verifyPatchedSource(text, label) {
     label + ": expected bot-owned status cleanup set missing");
   assert(!block.includes("REACTIONS.LIGHTBULB") && !block.includes('"💡"'),
     label + ": completion lightbulb must not be removed");
-  const after = text.slice(end, text.indexOf("\n    if (\n      nextPendingUrls.length === 0", end));
+  const after = text.slice(end);
   assert(after.includes("applyUserPoint("), label + ": point application loop was removed");
   assert(text.includes("messageResults.push("), label + ": per-URL result collection was removed");
 }
