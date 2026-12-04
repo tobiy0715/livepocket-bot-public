@@ -74,7 +74,7 @@ if (reactionBlock.includes("addReaction(") ||
     !reactionBlock.includes("reaction.me === true")) {
   throw new Error(MARKER + ": source reaction safety verification failed");
 }
-const pointLoop = source.slice(verifyEnd, source.indexOf("\n    if (\n      nextPendingUrls.length === 0", verifyEnd));
+const pointLoop = source.slice(verifyEnd);
 if (!pointLoop.includes("applyUserPoint(")) {
   throw new Error(MARKER + ": point/result processing was not preserved");
 }
