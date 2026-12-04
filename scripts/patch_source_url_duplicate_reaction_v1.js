@@ -58,7 +58,7 @@ const replacement = [
 ].join("\n");
 
 source = source.slice(0, start) + replacement + source.slice(end);
-const patchedBlock = source.slice(start, source.indexOf(endMarker, start));
+const patchedBlock = source.slice(start, start + replacement.length);
 if (!patchedBlock.includes(MARKER) ||
     patchedBlock.includes("addReaction(") ||
     patchedBlock.includes("result.emoji")) {
