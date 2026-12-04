@@ -14,10 +14,10 @@ const processStart = source.indexOf("async function processSubmittedUrls(");
 const processEnd = source.indexOf("\nasync function ", processStart + 1);
 const scopeEnd = processEnd >= 0 ? processEnd : source.length;
 const startMatch = processStart >= 0
-  ? /\\bconst\\s+resultTypeOrder\\s*=\\s*\\[/.exec(source.slice(processStart, scopeEnd))
+  ? /\bconst\s+resultTypeOrder\s*=\s*\[/.exec(source.slice(processStart, scopeEnd))
   : null;
 const endMatch = startMatch
-  ? /for\\s*\\(\\s*const\\s+result\\s+of\\s+messageResults\\s*\\)/.exec(source.slice(processStart + startMatch.index, scopeEnd))
+  ? /for\s*\(\s*const\s+result\s+of\s+messageResults\s*\)/.exec(source.slice(processStart + startMatch.index, scopeEnd))
   : null;
 const start = startMatch ? processStart + startMatch.index : -1;
 const end = endMatch ? processStart + startMatch.index + endMatch.index : -1;
