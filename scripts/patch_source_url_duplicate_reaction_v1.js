@@ -2,7 +2,7 @@
 
 const fs = require("node:fs");
 const FILE = "bot/index.js";
-const MARKER = "SOURCE_URL_REACTION_DUPLICATE_NORMALIZATION_V1";
+const MARKER = "SOURCE_URL_REACTION_DUPLICATE_NORMALIZATION_V2";
 
 let source = fs.readFileSync(FILE, "utf8");
 if (source.includes(MARKER)) {
@@ -11,61 +11,64 @@ if (source.includes(MARKER)) {
 }
 
 const processStart = source.indexOf("async function processSubmittedUrls(");
-const scopeOffset = processStart >= 0 ? processStart : 0;
-// Do not infer the function end from the next "async function" token:
-// processSubmittedUrls may contain nested async helpers after compatibility rewrites.
-// Search the remaining source from the function start; the aggregation anchors are unique.
-const scope = source.slice(scopeOffset);
-// Fall back to source-wide unique anchors when a generated Router snapshot
-// does not retain the processSubmittedUrls declaration verbatim.
-const startMatch = /\bconst\s+resultTypeOrder\s*=\s*\[/.exec(scope);
-const endMatch = startMatch
-  ? /for\s*\(\s*const\s+result\s+of\s+messageResults\s*\)/.exec(scope.slice(startMatch.index))
-  : null;
-const start = startMatch ? scopeOffset + startMatch.index : -1;
-const end = endMatch ? scopeOffset + startMatch.index + endMatch.index : -1;
-if (start < 0 || end < 0 || end <= start) {
-  throw new Error(MARKER + ": result aggregation anchors not found in processSubmittedUrls; start=" + start + " end=" + end);
-}
+if (processStart < 0) throw new Error(MARKER + ": processSubmittedUrls missing");
 
-const original = source.slice(start, end);
-for (const token of ["const resultTypeOrder = [", "uniqueResultTypes.includes(", "result.emoji"]) {
-  if (token === "messageResults loop anchor" ? !/for\\s*\\(\\s*const\\s+result\\s+of\\s+messageResults\\s*\\)/.test(original) : !original.includes(token)) {
-    throw new Error(MARKER + ": expected token missing: " + token);
-  }
+// The preceding production patch ROUTER_SINGLE_STATUS_REACTION_V1 replaces
+// the old resultTypeOrder/messageResults reaction loop with reactionPriority.
+// Target that exact post-rewrite block, not the obsolete pre-rewrite anchors.
+const reactionStart = source.indexOf("    const reactionPriority = [", processStart);
+const resultLoopStart = source.indexOf("    for (\n      const result of messageResults", reactionStart);
+if (reactionStart < 0 || resultLoopStart < 0 || resultLoopStart <= reactionStart) {
+  throw new Error(
+    MARKER + ": post-rewrite reaction block anchors missing / " +
+    JSON.stringify({ reactionStart, resultLoopStart })
+  );
 }
 
 const replacement = [
   "    // " + MARKER,
-  "    // Source URL posts are input-only: never add status reactions here.",
-  "    // Remove only the bot's own stale 🔁 reaction; preserve internal result/points.",
-  "    const resultTypeOrder = [",
-  "      \"SPAM\",",
-  "      \"SUCCESS\",",
-  "      \"DUPLICATE\",",
-  "      \"PENDING\",",
-  "      \"COMMENT\",",
-  "      \"INVALID\"",
+  "    // Source URL posts are read-only: remove only stale status reactions owned by this bot.",
+  "    // Preserve human reactions, the 💡 completion signal, and all point/result processing.",
+  "    const sourceChannelId = getMessageSourceChannelId(message);",
+  "    const sourceStatusReactions = [",
+  "      REACTIONS.SPAM,",
+  "      REACTIONS.SUCCESS,",
+  "      REACTIONS.DUPLICATE,",
+  "      REACTIONS.PENDING,",
+  "      REACTIONS.COMMENT,",
+  "      REACTIONS.INVALID",
   "    ];",
-  "",
-  "    for (const type of resultTypeOrder) {",
-  "      if (!uniqueResultTypes.includes(type)) continue;",
-  "      const result = createPointResult(type);",
-  "      if (result.type !== \"PENDING\") {",
-  "        await removeReaction(SUBMISSION_CHANNEL_ID, message.id, REACTIONS.PENDING);",
+  "    const ownSourceStatusReactions = Array.isArray(message.reactions)",
+  "      ? message.reactions",
+  "          .filter(reaction => reaction && reaction.me === true && reaction.emoji && sourceStatusReactions.includes(String(reaction.emoji.name || \"\")))",
+  "          .map(reaction => String(reaction.emoji.name || \"\"))",
+  "      : [];",
+  "    for (const emoji of uniqueArray(ownSourceStatusReactions)) {",
+  "      try {",
+  "        await removeReaction(sourceChannelId, message.id, emoji);",
+  "      } catch (error) {",
+  "        console.log(\"" + MARKER + ": stale bot reaction cleanup failed / \" + message.id + \" / \" + error.message);",
   "      }",
   "    }",
-  "    await removeReaction(getMessageSourceChannelId(message), message.id, REACTIONS.DUPLICATE);",
   "",
   ""
 ].join("\n");
 
-source = source.slice(0, start) + replacement + source.slice(end);
-const patchedBlock = source.slice(start, start + replacement.length);
-if (!patchedBlock.includes(MARKER) ||
-    patchedBlock.includes("addReaction(") ||
-    patchedBlock.includes("result.emoji")) {
-  throw new Error(MARKER + ": post-patch verification failed");
+source = source.slice(0, reactionStart) + replacement + source.slice(resultLoopStart);
+const verifyStart = source.indexOf(MARKER, processStart);
+const verifyEnd = source.indexOf("    for (\n      const result of messageResults", verifyStart);
+if (verifyStart < 0 || verifyEnd <= verifyStart) throw new Error(MARKER + ": post-patch boundaries missing");
+const reactionBlock = source.slice(verifyStart, verifyEnd);
+if (reactionBlock.includes("addReaction(") ||
+    reactionBlock.includes("result.emoji") ||
+    !reactionBlock.includes("await removeReaction(") ||
+    !reactionBlock.includes("reaction.me === true")) {
+  throw new Error(MARKER + ": source reaction safety verification failed");
 }
+const pointLoop = source.slice(verifyEnd, source.indexOf("\n    if (\n      nextPendingUrls.length === 0", verifyEnd));
+if (!pointLoop.includes("applyUserPoint(")) {
+  throw new Error(MARKER + ": point/result processing was not preserved");
+}
+
 fs.writeFileSync(FILE, source, "utf8");
-console.log(MARKER + ": applied");
+console.log(MARKER + ": applied / no source status additions / bot-owned stale statuses cleaned / points preserved");
