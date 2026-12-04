@@ -18,12 +18,7 @@ if (start < 0 || end < 0) {
 }
 
 const original = source.slice(start, end);
-const required = [
-  "const resultTypeOrder = [",
-  "uniqueResultTypes.includes(",
-  "result.emoji"
-];
-for (const token of required) {
+for (const token of ["const resultTypeOrder = [", "uniqueResultTypes.includes(", "result.emoji"]) {
   if (!original.includes(token)) {
     throw new Error(MARKER + ": expected token missing: " + token);
   }
@@ -31,9 +26,8 @@ for (const token of required) {
 
 const replacement = [
   "    // " + MARKER,
-  "    // A newly submitted source URL is not marked as a duplicate in Discord.",
-  "    // Keep the internal DUPLICATE classification/points, but show the normal",
-  "    // accepted marker and remove any stale bot-owned 🔁 reaction.",
+  "    // Source URL posts are input-only: never add status reactions here.",
+  "    // Remove only the bot's own stale 🔁 reaction; preserve internal result/points.",
   "    const resultTypeOrder = [",
   "      \"SPAM\",",
   "      \"SUCCESS\",",
@@ -49,20 +43,17 @@ const replacement = [
   "      if (result.type !== \"PENDING\") {",
   "        await removeReaction(SUBMISSION_CHANNEL_ID, message.id, REACTIONS.PENDING);",
   "      }",
-  "      const sourceStatusEmoji = result.type === \"DUPLICATE\" ? REACTIONS.SUCCESS : result.emoji;",
-  "      await addReaction(getMessageSourceChannelId(message), message.id, sourceStatusEmoji);",
-  "      if (result.type !== \"DUPLICATE\") {",
-  "        await removeReaction(getMessageSourceChannelId(message), message.id, REACTIONS.DUPLICATE);",
-  "      } else {",
-  "        await removeReaction(getMessageSourceChannelId(message), message.id, REACTIONS.DUPLICATE);",
-  "      }",
+  "      await removeReaction(getMessageSourceChannelId(message), message.id, REACTIONS.DUPLICATE);",
   "    }",
   "",
   ""
 ].join("\n");
 
 source = source.slice(0, start) + replacement + source.slice(end);
-if (!source.includes(MARKER) || source.includes("message.id,\n          result.emoji")) {
+const patchedBlock = source.slice(start, source.indexOf(endMarker, start));
+if (!patchedBlock.includes(MARKER) ||
+    patchedBlock.includes("addReaction(") ||
+    patchedBlock.includes("result.emoji")) {
   throw new Error(MARKER + ": post-patch verification failed");
 }
 fs.writeFileSync(FILE, source, "utf8");
