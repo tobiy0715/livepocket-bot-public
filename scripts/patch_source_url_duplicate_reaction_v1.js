@@ -14,10 +14,15 @@ const processStart = source.indexOf("async function processSubmittedUrls(");
 if (processStart < 0) throw new Error(MARKER + ": processSubmittedUrls missing");
 
 // Support both the production post-rewrite block and the baseline block used by PR CI.
-const rewrittenReactionStart = source.indexOf("    const reactionPriority = [", processStart);
-const baselineReactionStart = source.indexOf("    const uniqueResultTypes =", processStart);
-const reactionStart = rewrittenReactionStart >= 0 ? rewrittenReactionStart : baselineReactionStart;
-const resultLoopStart = source.indexOf("    for (\n      const result of messageResults", reactionStart);
+const rewrittenAnchor = source.indexOf("const reactionPriority = [", processStart);
+const baselineAnchor = source.indexOf("const uniqueResultTypes =", processStart);
+const reactionAnchor = rewrittenAnchor >= 0 ? rewrittenAnchor : baselineAnchor;
+const reactionStart = reactionAnchor >= 0 ? source.lastIndexOf("\\n", reactionAnchor) + 1 : -1;
+const resultLoopMatch = reactionStart >= 0
+  ? /for\\s*\\(\\s*const\\s+result\\s+of\\s+messageResults/.exec(source.slice(reactionStart))
+  : null;
+const resultLoopAnchor = resultLoopMatch ? reactionStart + resultLoopMatch.index : -1;
+const resultLoopStart = resultLoopAnchor >= 0 ? source.lastIndexOf("\\n", resultLoopAnchor) + 1 : -1;
 if (reactionStart < 0 || resultLoopStart < 0 || resultLoopStart <= reactionStart) {
   throw new Error(
     MARKER + ": post-rewrite reaction block anchors missing / " +
