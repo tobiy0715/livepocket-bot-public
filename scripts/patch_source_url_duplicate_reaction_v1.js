@@ -10,11 +10,19 @@ if (source.includes(MARKER)) {
   process.exit(0);
 }
 
-const start = source.indexOf("    const resultTypeOrder = [", source.indexOf("async function processSubmittedUrls("));
-const endMarker = "    for (\n      const result of messageResults";
-const end = source.indexOf(endMarker, start);
-if (start < 0 || end < 0) {
-  throw new Error(MARKER + ": exact processSubmittedUrls reaction block not found");
+const processStart = source.indexOf("async function processSubmittedUrls(");
+const processEnd = source.indexOf("\nasync function ", processStart + 1);
+const scopeEnd = processEnd >= 0 ? processEnd : source.length;
+const startMatch = processStart >= 0
+  ? /\bconst\s+resultTypeOrder\s*=\s*\[/.exec(source.slice(processStart, scopeEnd))
+  : null;
+const endMatch = startMatch
+  ? /for\s*\(\s*const\s+result\s+of\s+messageResults\s*\)/.exec(source.slice(processStart + startMatch.index, scopeEnd))
+  : null;
+const start = startMatch ? processStart + startMatch.index : -1;
+const end = endMatch ? processStart + startMatch.index + endMatch.index : -1;
+if (start < 0 || end < 0 || end <= start) {
+  throw new Error(MARKER + ": result aggregation anchors not found in processSubmittedUrls; start=" + start + " end=" + end);
 }
 
 const original = source.slice(start, end);
@@ -50,7 +58,7 @@ const replacement = [
 ].join("\n");
 
 source = source.slice(0, start) + replacement + source.slice(end);
-const patchedBlock = source.slice(start, source.indexOf(endMarker, start));
+const patchedBlock = source.slice(start, start + replacement.length);
 if (!patchedBlock.includes(MARKER) ||
     patchedBlock.includes("addReaction(") ||
     patchedBlock.includes("result.emoji")) {
