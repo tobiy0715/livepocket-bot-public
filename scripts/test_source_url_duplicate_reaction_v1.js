@@ -34,9 +34,10 @@ function verifyPatchedSource(text, label) {
 }
 
 verifyPatchedSource(source, "production transformed source");
-assert(patchSource.includes('source.indexOf("    const reactionPriority = [", processStart)'),
-  "patch must target the post-rewrite reactionPriority block");
-assert(!patchSource.includes("resultTypeOrder"), "patch must not depend on obsolete resultTypeOrder anchor");
+assert(patchSource.includes('source.indexOf("    const reactionPriority = [", processStart)') &&
+  patchSource.includes('source.indexOf("    const uniqueResultTypes =", processStart)'),
+  "patch must support both baseline and production rewritten reaction blocks");
+assert(!patchSource.includes("resultTypeOrder"), "patch must not depend on obsolete resultTypeOrder variable");
 
 // Execute the patch against a fixture matching the actual production rewrite
 // performed by patch_disable_redundant_deadline_audit_v3.js.
@@ -46,33 +47,43 @@ try {
   fs.mkdirSync(path.join(tempRoot, "scripts"), { recursive: true });
   fs.copyFileSync("scripts/patch_source_url_duplicate_reaction_v1.js",
     path.join(tempRoot, "scripts/patch_source_url_duplicate_reaction_v1.js"));
-  const fixture = [
-    "async function processSubmittedUrls() {",
-    "  const messageResults = [createPointResult('SUCCESS')];",
-    "  // ROUTER_SINGLE_STATUS_REACTION_V1",
-    "  const reactionPriority = ['SUCCESS', 'PENDING'];",
-    "  let finalReactionType = nextPendingUrls.length > 0 ? 'PENDING' : '';",
-    "  if (finalReactionType) {",
-    "    const finalReaction = createPointResult(finalReactionType);",
-    "    const sourceChannelId = getMessageSourceChannelId(message);",
-    "    await addReaction(sourceChannelId, message.id, finalReaction.emoji);",
-    "  }",
-    "  for (",
-    "    const result of messageResults",
-    "  ) {",
-    "    applyUserPoint(usersDb, message, result);",
-    "  }",
-    "  if (nextPendingUrls.length === 0) processedMessages.push(message.id);",
-    "}",
-    ""
-  ].join("\n");
-  fs.writeFileSync(path.join(tempRoot, "bot", "index.js"), fixture, "utf8");
-  const run = spawnSync(process.execPath,
-    ["scripts/patch_source_url_duplicate_reaction_v1.js"], { cwd: tempRoot, encoding: "utf8" });
-  assert(run.status === 0, "post-rewrite fixture patch failed: " + String(run.stderr || run.stdout));
-  const result = fs.readFileSync(path.join(tempRoot, "bot", "index.js"), "utf8");
-  verifyPatchedSource(result, "post-rewrite fixture");
+  const fixtures = [
+    { name: "baseline", source: "async function processSubmittedUrls() {\\n  const messageResults = [createPointResult('SUCCESS')];\\n  const uniqueResultTypes = uniqueArray(messageResults.map(result => result.type));\\n  const resultTypeOrder = ['SUCCESS', 'PENDING'];\\n  for (const type of resultTypeOrder) {\\n    if (uniqueResultTypes.includes(type)) {\\n      const result = createPointResult(type);\\n      await addReaction(getMessageSourceChannelId(message), message.id, result.emoji);\\n    }\\n  }\\n  for (\\n    const result of messageResults\\n  ) {\\n    applyUserPoint(usersDb, message, result);\\n  }\\n  if (nextPendingUrls.length === 0) processedMessages.push(message.id);\\n}\\n" },
+    { name: "post-rewrite", source: [
+      "async function processSubmittedUrls() {",
+      "  const messageResults = [createPointResult('SUCCESS')];",
+      "  // ROUTER_SINGLE_STATUS_REACTION_V1",
+      "  const reactionPriority = ['SUCCESS', 'PENDING'];",
+      "  let finalReactionType = nextPendingUrls.length > 0 ? 'PENDING' : '';",
+      "  if (finalReactionType) {",
+      "    const finalReaction = createPointResult(finalReactionType);",
+      "    const sourceChannelId = getMessageSourceChannelId(message);",
+      "    await addReaction(sourceChannelId, message.id, finalReaction.emoji);",
+      "  }",
+      "  for (",
+      "    const result of messageResults",
+      "  ) {",
+      "    applyUserPoint(usersDb, message, result);",
+      "  }",
+      "  if (nextPendingUrls.length === 0) processedMessages.push(message.id);",
+      "}",
+      ""
+    ].join("\\n") }
+  ];
+  for (const fixture of fixtures) {
+    fs.writeFileSync(path.join(tempRoot, "bot", "index.js"), fixture.source, "utf8");
+    const run = spawnSync(process.execPath,
+      ["scripts/patch_source_url_duplicate_reaction_v1.js"], { cwd: tempRoot, encoding: "utf8" });
+    assert(run.status === 0, fixture.name + " fixture patch failed: " + String(run.stderr || run.stdout));
+    const result = fs.readFileSync(path.join(tempRoot, "bot", "index.js"), "utf8");
+    verifyPatchedSource(result, fixture.name + " fixture");
+  }
 } finally {
+  fs.rmSync(tempRoot, { recursive: true, force: true });
+}
+
+console.log(marker + "_TEST: PASS (baseline + post-rewrite source reaction suppression, point preservation)");
+ finally {
   fs.rmSync(tempRoot, { recursive: true, force: true });
 }
 
