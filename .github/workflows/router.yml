@@ -406,6 +406,14 @@ jobs:
           node scripts/patch_rpg_point_idempotency_v1.js
           node scripts/test_rpg_point_idempotency_v1.js
           node --check bot/index.js
+      - name: Normalize source URL duplicate reactions
+        run: |
+          set -e
+          node --check scripts/patch_source_url_duplicate_reaction_v1.js
+          node scripts/patch_source_url_duplicate_reaction_v1.js
+          node --check scripts/test_source_url_duplicate_reaction_v1.js
+          node scripts/test_source_url_duplicate_reaction_v1.js
+          node --check bot/index.js
       - name: Syntax Check
         run: node --check bot/index.js
       - name: Router Bot
