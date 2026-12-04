@@ -34,8 +34,8 @@ function verifyPatchedSource(text, label) {
 }
 
 verifyPatchedSource(source, "workflow source after patch");
-assert(patchSource.includes('source.indexOf("    const reactionPriority = [", processStart)') &&
-  patchSource.includes('source.indexOf("    const uniqueResultTypes =", processStart)'),
+assert(patchSource.includes('source.indexOf("const reactionPriority = [", processStart)') &&
+  patchSource.includes('source.indexOf("const uniqueResultTypes =", processStart)'),
   "patch must support baseline and production rewritten reaction blocks");
 assert(!patchSource.includes("resultTypeOrder"), "patch must not depend on obsolete resultTypeOrder variable");
 
