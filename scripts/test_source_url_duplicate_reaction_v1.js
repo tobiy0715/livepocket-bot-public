@@ -52,7 +52,7 @@ try {
     "  for (const result of messageResults) { applyUserPoint(usersDb, message, result); }",
     "}",
     ""
-  ].join("\\n");
+  ].join("\n");
   fs.writeFileSync(path.join(tempRoot, "bot", "index.js"), fixture, "utf8");
   const execution = spawnSync(process.execPath, ["scripts/patch_source_url_duplicate_reaction_v1.js"], {
     cwd: tempRoot,
