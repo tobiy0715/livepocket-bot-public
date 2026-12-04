@@ -11,12 +11,11 @@ if (source.includes(MARKER)) {
 }
 
 const processStart = source.indexOf("async function processSubmittedUrls(");
-const processEnd = processStart >= 0
-  ? source.indexOf("\nasync function ", processStart + 1)
-  : -1;
 const scopeOffset = processStart >= 0 ? processStart : 0;
-const scopeEnd = processEnd >= 0 ? processEnd : source.length;
-const scope = source.slice(scopeOffset, scopeEnd);
+// Do not infer the function end from the next "async function" token:
+// processSubmittedUrls may contain nested async helpers after compatibility rewrites.
+// Search the remaining source from the function start; the aggregation anchors are unique.
+const scope = source.slice(scopeOffset);
 // Fall back to source-wide unique anchors when a generated Router snapshot
 // does not retain the processSubmittedUrls declaration verbatim.
 const startMatch = /\bconst\s+resultTypeOrder\s*=\s*\[/.exec(scope);
