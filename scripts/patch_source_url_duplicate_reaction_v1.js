@@ -43,8 +43,8 @@ const replacement = [
   "      if (result.type !== \"PENDING\") {",
   "        await removeReaction(SUBMISSION_CHANNEL_ID, message.id, REACTIONS.PENDING);",
   "      }",
-  "      await removeReaction(getMessageSourceChannelId(message), message.id, REACTIONS.DUPLICATE);",
   "    }",
+  "    await removeReaction(getMessageSourceChannelId(message), message.id, REACTIONS.DUPLICATE);",
   "",
   ""
 ].join("\n");
