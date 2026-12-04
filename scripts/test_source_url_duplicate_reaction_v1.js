@@ -4,69 +4,76 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+
 const source = fs.readFileSync("bot/index.js", "utf8");
 const patchSource = fs.readFileSync("scripts/patch_source_url_duplicate_reaction_v1.js", "utf8");
-const marker = "SOURCE_URL_REACTION_DUPLICATE_NORMALIZATION_V1";
+const marker = "SOURCE_URL_REACTION_DUPLICATE_NORMALIZATION_V2";
 
 function assert(condition, message) {
-  if (!condition) throw new Error(message);
+  if (!condition) throw new Error(marker + "_TEST: " + message);
 }
 
-const start = source.indexOf(marker);
-const tail = source.slice(start);
-const endMatch = /for\s*\(\s*const\s+result\s+of\s+messageResults\s*\)/.exec(tail);
-const end = endMatch ? start + endMatch.index : -1;
-assert(start >= 0 && end > start, "normalized source reaction block missing");
-const block = source.slice(start, end);
+function verifyPatchedSource(text, label) {
+  const processStart = text.indexOf("async function processSubmittedUrls(");
+  const start = text.indexOf(marker, processStart);
+  const end = text.indexOf("for (\n      const result of messageResults", start);
+  assert(processStart >= 0 && start > processStart && end > start, label + ": normalized reaction block missing");
+  const block = text.slice(start, end);
+  assert(!block.includes("addReaction("), label + ": source URL status reaction addition remains");
+  assert(!block.includes("result.emoji"), label + ": result emoji still added to source post");
+  assert(block.includes("await removeReaction("), label + ": stale bot reaction cleanup missing");
+  assert(block.includes("reaction.me === true"), label + ": cleanup could affect human reactions");
+  assert(block.includes("REACTIONS.PENDING") && block.includes("REACTIONS.SUCCESS") &&
+    block.includes("REACTIONS.DUPLICATE") && block.includes("REACTIONS.INVALID"),
+    label + ": expected bot-owned status cleanup set missing");
+  assert(!block.includes("REACTIONS.LIGHTBULB") && !block.includes('"💡"'),
+    label + ": completion lightbulb must not be removed");
+  const after = text.slice(end, text.indexOf("\n    if (\n      nextPendingUrls.length === 0", end));
+  assert(after.includes("applyUserPoint("), label + ": point application loop was removed");
+  assert(text.includes("messageResults.push("), label + ": per-URL result collection was removed");
+}
 
-assert(!block.includes("addReaction("), "source URL status reactions must remain disabled");
-assert(!block.includes("result.emoji"), "source URL status emoji must not be added");
-const cleanup = "await removeReaction(getMessageSourceChannelId(message), message.id, REACTIONS.DUPLICATE);";
-assert(block.split(cleanup).length - 1 === 1, "bot-owned stale duplicate reaction cleanup must appear exactly once");
-const loopEnd = block.lastIndexOf("    }");
-assert(block.indexOf(cleanup) > loopEnd, "duplicate cleanup must run once after the result loop");
-assert(block.includes("createPointResult(type)"), "internal result and points processing must remain");
-assert(block.includes("REACTIONS.PENDING"), "existing pending reaction cleanup must remain");
-assert(source.includes("async function processSubmittedUrls("), "Router submission processor missing");
-// Regression guard: nested async helpers must not truncate aggregation-anchor search.
-assert(patchSource.includes("const scope = source.slice(scopeOffset);"), "patch must scan from processor start through remaining source");
-assert(!patchSource.includes("const processEnd"), "patch must not infer processor end from the next async function");
+verifyPatchedSource(source, "production transformed source");
+assert(patchSource.includes('source.indexOf("    const reactionPriority = [", processStart)'),
+  "patch must target the post-rewrite reactionPriority block");
+assert(!patchSource.includes("resultTypeOrder"), "patch must not depend on obsolete resultTypeOrder anchor");
 
-// Execute the patch against a minimal generated-source fixture where a nested
-// async helper appears before the aggregation anchors.
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "source-url-reaction-regression-"));
+// Execute the patch against a fixture matching the actual production rewrite
+// performed by patch_disable_redundant_deadline_audit_v3.js.
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "source-url-reaction-v2-"));
 try {
   fs.mkdirSync(path.join(tempRoot, "bot"), { recursive: true });
   fs.mkdirSync(path.join(tempRoot, "scripts"), { recursive: true });
-  fs.copyFileSync("scripts/patch_source_url_duplicate_reaction_v1.js", path.join(tempRoot, "scripts/patch_source_url_duplicate_reaction_v1.js"));
+  fs.copyFileSync("scripts/patch_source_url_duplicate_reaction_v1.js",
+    path.join(tempRoot, "scripts/patch_source_url_duplicate_reaction_v1.js"));
   const fixture = [
     "async function processSubmittedUrls() {",
-    "  async function generatedNestedHelper() { return true; }",
-    "  const uniqueResultTypes = [\"PENDING\"];",
-    "  const resultTypeOrder = [\"PENDING\"];",
-    "  for (const type of resultTypeOrder) {",
-    "    if (!uniqueResultTypes.includes(type)) continue;",
-    "    const result = createPointResult(type);",
-    "    await addReaction(SUBMISSION_CHANNEL_ID, message.id, result.emoji);",
+    "  const messageResults = [createPointResult('SUCCESS')];",
+    "  // ROUTER_SINGLE_STATUS_REACTION_V1",
+    "  const reactionPriority = ['SUCCESS', 'PENDING'];",
+    "  let finalReactionType = nextPendingUrls.length > 0 ? 'PENDING' : '';",
+    "  if (finalReactionType) {",
+    "    const finalReaction = createPointResult(finalReactionType);",
+    "    const sourceChannelId = getMessageSourceChannelId(message);",
+    "    await addReaction(sourceChannelId, message.id, finalReaction.emoji);",
     "  }",
-    "  for (const result of messageResults) { applyUserPoint(usersDb, message, result); }",
+    "  for (",
+    "    const result of messageResults",
+    "  ) {",
+    "    applyUserPoint(usersDb, message, result);",
+    "  }",
+    "  if (nextPendingUrls.length === 0) processedMessages.push(message.id);",
     "}",
     ""
   ].join("\n");
   fs.writeFileSync(path.join(tempRoot, "bot", "index.js"), fixture, "utf8");
-  const execution = spawnSync(process.execPath, ["scripts/patch_source_url_duplicate_reaction_v1.js"], {
-    cwd: tempRoot,
-    encoding: "utf8"
-  });
-  assert(execution.status === 0, "nested-async fixture patch failed: " + String(execution.stderr || execution.stdout));
-  const fixtureResult = fs.readFileSync(path.join(tempRoot, "bot", "index.js"), "utf8");
-  const fixtureStart = fixtureResult.indexOf(marker);
-  const fixtureEnd = fixtureResult.indexOf("for (const result of messageResults)", fixtureStart);
-  assert(fixtureStart >= 0 && fixtureEnd > fixtureStart, "nested-async fixture was not normalized");
-  const fixtureBlock = fixtureResult.slice(fixtureStart, fixtureEnd);
-  assert(!fixtureBlock.includes("addReaction("), "nested-async fixture retained source URL reaction writes");
+  const run = spawnSync(process.execPath,
+    ["scripts/patch_source_url_duplicate_reaction_v1.js"], { cwd: tempRoot, encoding: "utf8" });
+  assert(run.status === 0, "post-rewrite fixture patch failed: " + String(run.stderr || run.stdout));
+  const result = fs.readFileSync(path.join(tempRoot, "bot", "index.js"), "utf8");
+  verifyPatchedSource(result, "post-rewrite fixture");
 } finally {
   fs.rmSync(tempRoot, { recursive: true, force: true });
 }
 
-console.log("SOURCE_URL_REACTION_DUPLICATE_NORMALIZATION_V1_TEST: PASS");
+console.log(marker + "_TEST: PASS (production post-rewrite block, source reaction suppression, point preservation)");
