@@ -9,7 +9,7 @@ function assert(condition, message) {
 }
 
 const start = source.indexOf(marker);
-const end = source.indexOf("    for (\n      const result of messageResults", start);
+const tail = source.slice(start);\nconst endMatch = /for\\s*\\(\\s*const\\s+result\\s+of\\s+messageResults\\s*\\)/.exec(tail);\nconst end = endMatch ? start + endMatch.index : -1;
 assert(start >= 0 && end > start, "normalized source reaction block missing");
 const block = source.slice(start, end);
 
