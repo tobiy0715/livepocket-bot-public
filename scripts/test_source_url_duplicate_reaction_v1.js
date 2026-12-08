@@ -23,15 +23,16 @@ function verifyPatchedSource(text, label) {
   const end = loopAnchor >= 0 ? text.lastIndexOf("\n", loopAnchor) + 1 : -1;
   assert(processStart >= 0 && start > processStart && end > start, label + ": normalized reaction block missing");
   const block = text.slice(start, end);
-  assert(!block.includes("addReaction("), label + ": source URL status reaction addition remains");
+  assert(block.includes("addReaction(sourceChannelId, message.id, REACTIONS.SUCCESS)"), label + ": initial checkmark restoration missing");
+  assert(block.includes("hasOwnInitialCheck") && block.includes("!hasLightbulbCompletion"), label + ": initial checkmark idempotency/completion guard missing");
   assert(!block.includes("result.emoji"), label + ": result emoji still added to source post");
   assert(block.includes("await removeReaction("), label + ": stale bot reaction cleanup missing");
   assert(block.includes("reaction.me === true"), label + ": cleanup could affect human reactions");
-  assert(block.includes("REACTIONS.PENDING") && block.includes("REACTIONS.SUCCESS") &&
+  assert(block.includes("REACTIONS.PENDING") && !block.includes("      REACTIONS.SUCCESS,") &&
     block.includes("REACTIONS.DUPLICATE") && block.includes("REACTIONS.INVALID"),
     label + ": expected bot-owned status cleanup set missing");
-  assert(!block.includes("REACTIONS.LIGHTBULB") && !block.includes('"💡"'),
-    label + ": completion lightbulb must not be removed");
+  assert(!block.includes("REACTIONS.LIGHTBULB") && block.includes('reaction.emoji.name === "💡"'),
+    label + ": completion lightbulb must be preserved and prevent re-adding checkmark");
   const after = text.slice(end);
   assert(after.includes("applyUserPoint("), label + ": point application loop was removed");
   assert(text.includes("messageResults.push("), label + ": per-URL result collection was removed");
@@ -108,4 +109,4 @@ try {
   fs.rmSync(tempRoot, { recursive: true, force: true });
 }
 
-console.log(marker + "_TEST: PASS (baseline + post-rewrite source reaction suppression, point preservation)");
+console.log(marker + "_TEST: PASS (initial checkmark idempotency, completion guard, stale status cleanup, baseline + post-rewrite, point preservation)");
