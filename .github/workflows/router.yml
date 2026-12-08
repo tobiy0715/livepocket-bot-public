@@ -139,6 +139,7 @@ jobs:
         run: |
           set -e
           cp workflow-source/scripts/patch_source_url_duplicate_reaction_v1.js scripts/
+          cp workflow-source/scripts/patch_existing_event_url_upsert_v1.js scripts/
           cp workflow-source/scripts/test_source_url_duplicate_reaction_v1.js scripts/
           for file in $(grep -oE 'scripts/patch_[A-Za-z0-9_]+\.js' .github/workflows/router.yml | sort -u); do
             test -f "$file" || { echo "Preflight: missing patch file: $file"; exit 1; }
@@ -166,8 +167,12 @@ jobs:
           node scripts/test_gas_field_enrichment_client_v1.js
           node --check scripts/gas_pending_rescue_v1.js
           node --check scripts/patch_gas_pending_rescue_v1.js
+          node --check scripts/test_existing_event_url_upsert_v1.js
+          node scripts/test_existing_event_url_upsert_v1.js
           node --check scripts/test_gas_pending_rescue_v1.js
           node scripts/test_gas_pending_rescue_v1.js
+          node scripts/patch_existing_event_url_upsert_v1.js
+          node scripts/test_existing_event_url_upsert_v1.js
           node --check bot/index.js
       - name: Apply Router compatibility patches
         run: |
