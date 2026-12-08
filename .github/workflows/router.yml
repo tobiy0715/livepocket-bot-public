@@ -138,9 +138,10 @@ jobs:
       - name: Preflight patch syntax
         run: |
           set -e
-          cp workflow-source/scripts/patch_source_url_duplicate_reaction_v1.js scripts/
-          cp workflow-source/scripts/patch_existing_event_url_upsert_v1.js scripts/
-          cp workflow-source/scripts/test_source_url_duplicate_reaction_v1.js scripts/
+          cp workflow-source/workflow-source/scripts/patch_source_url_duplicate_reaction_v1.js scripts/
+          cp workflow-source/workflow-source/scripts/patch_existing_event_url_upsert_v1.js scripts/
+          cp workflow-source/workflow-source/scripts/test_source_url_duplicate_reaction_v1.js scripts/
+          cp workflow-source/workflow-source/scripts/test_existing_event_url_upsert_v1.js scripts/
           for file in $(grep -oE 'scripts/patch_[A-Za-z0-9_]+\.js' .github/workflows/router.yml | sort -u); do
             test -f "$file" || { echo "Preflight: missing patch file: $file"; exit 1; }
             node --check "$file"
