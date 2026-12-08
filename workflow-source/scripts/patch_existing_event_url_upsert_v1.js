@@ -10,6 +10,7 @@ const replacement = [
   "",
   "        // LIVEPOCKET_URL_UPSERT_V1: enrich an existing non-routable URL record in place.",
   "        // Keep its stable ID; never replace confirmed data with placeholders.",
+  "        const existingEvent = findExistingEventByUrl(db.events, url);",
   "        if (existingEvent) {",
   "          const updatableFields = [\"tcg\", \"productName\", \"prefecture\", \"shop\", \"deadline\", \"applyMethod\", \"applyUrl\"];",
   "          const placeholders = new Set([\"\", \"都道府県確認中\", \"都道府県不明\", \"商品名確認中\", \"店舗確認中\", \"店舗不明\", \"締切確認中\", \"締切不明\"]);",
