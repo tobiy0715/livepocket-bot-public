@@ -1,0 +1,24 @@
+name: Existing Event URL Upsert Tests
+
+on:
+  pull_request:
+    paths:
+      - "workflow-source/scripts/patch_existing_event_url_upsert_v1.js"
+      - "scripts/test_existing_event_url_upsert_v1.js"
+      - ".github/workflows/router.yml"
+  workflow_dispatch:
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate production patch syntax
+        run: node --check workflow-source/scripts/patch_existing_event_url_upsert_v1.js
+      - name: Run isolated patch regression
+        run: node scripts/test_existing_event_url_upsert_v1.js
