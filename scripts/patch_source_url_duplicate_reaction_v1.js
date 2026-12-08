@@ -63,7 +63,7 @@ const replacement = [
   "    }",
   "",
   "" 
-].join("\\n");
+].join("\n");
 
 source = source.slice(0, reactionStart) + replacement + source.slice(resultLoopStart);
 const verifyStart = source.indexOf(MARKER, processStart);
@@ -74,7 +74,8 @@ const verifyLoopAnchor = verifyLoopMatch ? verifyStart + verifyLoopMatch.index :
 const verifyEnd = verifyLoopAnchor >= 0 ? source.lastIndexOf("\n", verifyLoopAnchor) + 1 : -1;
 if (verifyStart < 0 || verifyEnd <= verifyStart) throw new Error(MARKER + ": post-patch boundaries missing");
 const reactionBlock = source.slice(verifyStart, verifyEnd);
-if (reactionBlock.includes("addReaction(") ||
+if ((reactionBlock.match(/addReaction\(/g) || []).length !== 1 ||
+    !reactionBlock.includes("addReaction(sourceChannelId, message.id, REACTIONS.SUCCESS)") ||
     reactionBlock.includes("result.emoji") ||
     !reactionBlock.includes("await removeReaction(") ||
     !reactionBlock.includes("reaction.me === true")) {
