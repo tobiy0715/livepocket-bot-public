@@ -461,7 +461,7 @@ jobs:
           GAS_CAPTURE_URL: ${{ secrets.LP_GATE_URL }}
           GAS_URL_QUEUE_SECRET: ${{ secrets.URL_QUEUE_SECRET_V1 }}
           GAS_FIELD_ENRICHMENT_ENABLED: "true"
-          ROUTER_FORCE_LIVEPOCKET_REPARSE_URLS: ebktx,63x1l
+          ROUTER_FORCE_LIVEPOCKET_REPARSE_URLS: ebktx,63x1l,o41nd
         run: node bot/index.js
       - name: Test channel routing completion lightbulb
         env:
