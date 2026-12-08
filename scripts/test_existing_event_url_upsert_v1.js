@@ -3,7 +3,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const patchSource = fs.readFileSync("scripts/patch_existing_event_url_upsert_v1.js", "utf8");
+const patchSource = fs.readFileSync("workflow-source/scripts/patch_existing_event_url_upsert_v1.js", "utf8");
 const marker = "LIVEPOCKET_URL_UPSERT_V1";
 const fixture = ["async function processSubmittedUrls() {","        event.id =","          createEventId(event);","","        if (","          eventExists(","            db.events,","            event","          )","        ) {","          messageResults.push(createPointResult(\"DUPLICATE\"));","          continue;","        }","      }","    }"].join("\n");
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "url-upsert-"));
@@ -14,7 +14,7 @@ try {
   const run = () => spawnSync(process.execPath, ["scripts/patch_existing_event_url_upsert_v1.js"], { cwd: temp, encoding: "utf8" });
   const first = run(); assert.strictEqual(first.status, 0, first.stderr || first.stdout);
   const patched = fs.readFileSync(path.join(temp, "bot/index.js"), "utf8");
-  for (const expected of [marker, "existingEvent[field] = incoming", "placeholders.has(incoming.trim())", "DB_URL_UPDATED", "DB_URL_MATCH_UNCHANGED", "existingEvent.id = createEventId(existingEvent)"]) assert(patched.includes(expected), "missing: " + expected);
+  for (const expected of [marker, "const existingEvent = findExistingEventByUrl(db.events, url)", "existingEvent[field] = incoming", "placeholders.has(incoming.trim())", "DB_URL_UPDATED", "DB_URL_MATCH_UNCHANGED", "existingEvent.id = createEventId(existingEvent)"]) assert(patched.includes(expected), "missing: " + expected);
   const second = run(); assert.strictEqual(second.status, 0, second.stderr || second.stdout);
   assert.strictEqual(fs.readFileSync(path.join(temp, "bot/index.js"), "utf8"), patched, "patch must be idempotent");
 } finally { fs.rmSync(temp, { recursive: true, force: true }); }
