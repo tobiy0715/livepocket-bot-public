@@ -33,7 +33,8 @@ jobs:
           path: patch
 
       - name: Validate Router Preflight public copy sources
-        run: node patch/scripts/test_router_preflight_copy_paths_v1.js
+        working-directory: patch
+        run: node scripts/test_router_preflight_copy_paths_v1.js
 
       - name: Restore verified Router baseline
         working-directory: router
