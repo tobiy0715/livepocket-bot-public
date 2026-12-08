@@ -37,7 +37,6 @@ const replacement = [
   "    const sourceChannelId = getMessageSourceChannelId(message);",
   "    const sourceStatusReactions = [",
   "      REACTIONS.SPAM,",
-  "      REACTIONS.SUCCESS,",
   "      REACTIONS.DUPLICATE,",
   "      REACTIONS.PENDING,",
   "      REACTIONS.COMMENT,",
@@ -55,9 +54,16 @@ const replacement = [
   "        console.log(\"" + MARKER + ": stale bot reaction cleanup failed / \" + message.id + \" / \" + error.message);",
   "      }",
   "    }",
+  "    // Keep one initial ✅ until the strict routing-completion audit adds 💡.",
+  "    const hasLightbulbCompletion = Array.isArray(message.reactions) && message.reactions.some(reaction => reaction && reaction.emoji && reaction.emoji.name === \"💡\" && Number(reaction.count || 0) > 0);",
+  "    const hasOwnInitialCheck = Array.isArray(message.reactions) && message.reactions.some(reaction => reaction && reaction.me === true && reaction.emoji && String(reaction.emoji.name || \"\") === String(REACTIONS.SUCCESS));",
+  "    if (!hasLightbulbCompletion && !hasOwnInitialCheck) {",
+  "      await addReaction(sourceChannelId, message.id, REACTIONS.SUCCESS);",
+  "      console.log(\"SOURCE_INITIAL_CHECKMARK_V1: added / \" + message.id);",
+  "    }",
   "",
-  ""
-].join("\n");
+  "" 
+].join("\\n");
 
 source = source.slice(0, reactionStart) + replacement + source.slice(resultLoopStart);
 const verifyStart = source.indexOf(MARKER, processStart);
@@ -80,4 +86,4 @@ if (!pointLoop.includes("applyUserPoint(")) {
 }
 
 fs.writeFileSync(FILE, source, "utf8");
-console.log(MARKER + ": applied / no source status additions / bot-owned stale statuses cleaned / points preserved");
+console.log(MARKER + ": applied / initial checkmark preserved-idempotently / stale non-completion statuses cleaned / points preserved");
