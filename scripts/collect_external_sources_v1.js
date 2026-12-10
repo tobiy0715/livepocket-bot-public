@@ -8,6 +8,7 @@ const STATE_FILE = path.join(DATA_DIR, 'external_sources.json');
 const DISCORD_API = 'https://discord.com/api/v10';
 const TOKEN = process.env.DISCORD_BOT_TOKEN;
 const MAX_RETRIES = 5;
+const REQUEST_TIMEOUT_MS = 15_000;
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -17,12 +18,21 @@ async function discordFetch(url) {
   if (!TOKEN) throw new Error('DISCORD_BOT_TOKEN is not set');
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    const res = await fetch(url, {
-      headers: {
+    let res;
+    try {
+      res = await fetch(url, {
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        headers: {
         Authorization: `Bot ${TOKEN}`,
-        Accept: 'application/json'
+          Accept: 'application/json'
+        }
+      });
+    } catch (err) {
+      if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+        throw new Error(`Discord request timed out after ${REQUEST_TIMEOUT_MS}ms`);
       }
-    });
+      throw err;
+    }
 
     if (res.ok) return res.json();
 
@@ -84,7 +94,11 @@ async function main() {
   console.log(`[ExternalSource] Discord channels collected: ${channels.length}`);
 }
 
-main().catch(err => {
-  console.error(`[ExternalSource] FATAL ${err.message}`);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(err => {
+    console.error(`[ExternalSource] FATAL ${err.message}`);
+    process.exit(1);
+  });
+}
+
+module.exports = { discordFetch, REQUEST_TIMEOUT_MS };
