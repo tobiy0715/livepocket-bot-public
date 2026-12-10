@@ -335,6 +335,11 @@ jobs:
         run: node scripts/patch_external_source_card_format_v2.js
       - name: Apply external source candidate scope
         run: node scripts/patch_external_source_candidate_scope_v1.js
+      - name: Test external source Discord timeout
+        run: |
+          set -e
+          node --check scripts/collect_external_sources_v1.js
+          node scripts/test_collect_external_sources_timeout_v1.js
       - name: Collect external lottery URLs
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
