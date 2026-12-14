@@ -23,7 +23,7 @@ async function discordFetch(url) {
       res = await fetch(url, {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         headers: {
-        Authorization: `Bot ${TOKEN}`,
+          Authorization: `Bot ${TOKEN}`,
           Accept: 'application/json'
         }
       });
