@@ -352,7 +352,7 @@ jobs:
             echo 'GAS_DISCORD_SCAN_GATE=CLOSED'
           fi
       - name: Scan Discord submission channel into GAS queue
-        if: ${{ vars.GAS_URL_QUEUE_ENABLED == 'true' && vars.GAS_DISCORD_SCAN_ENABLED == 'true' }}
+        if: ${{ vars.GAS_INTEGRATION_ENABLED == 'true' && vars.GAS_URL_QUEUE_ENABLED == 'true' && vars.GAS_DISCORD_SCAN_ENABLED == 'true' }}
         env:
           GAS_CAPTURE_URL: ${{ secrets.LP_GATE_URL }}
           GAS_URL_QUEUE_SECRET: ${{ secrets.URL_QUEUE_SECRET_V1 }}
@@ -362,7 +362,7 @@ jobs:
           node --check workflow-source/scripts/direct_discord_submission_scan_v1.js
           node workflow-source/scripts/direct_discord_submission_scan_v1.js
       - name: Import pending LivePocket URLs from GAS queue
-        if: ${{ vars.GAS_URL_QUEUE_ENABLED == 'true' }}
+        if: ${{ vars.GAS_INTEGRATION_ENABLED == 'true' && vars.GAS_URL_QUEUE_ENABLED == 'true' }}
         env:
           GAS_CAPTURE_URL: ${{ secrets.LP_GATE_URL }}
           GAS_URL_QUEUE_SECRET: ${{ secrets.URL_QUEUE_SECRET_V1 }}
@@ -370,6 +370,7 @@ jobs:
           set -euo pipefail
           node scripts/gas_url_queue_client_v1.js import data
       - name: Fetch latest capture from LivePocket GAS gate
+        if: ${{ vars.GAS_INTEGRATION_ENABLED == 'true' }}
         env:
           GAS_CAPTURE_URL: ${{ secrets.LP_GATE_URL }}
         run: |
@@ -438,6 +439,7 @@ jobs:
           console.log('GAS_PULL_PREFECTURE_PRESENT: ' + Boolean(capture.prefecture));
           NODE
       - name: Ingest LivePocket GAS structured capture
+        if: ${{ vars.GAS_INTEGRATION_ENABLED == 'true' }}
         run: node scripts/ingest_livepocket_gas_capture_v1.js
       - name: Apply final event identity sanitizer after all extraction patches
         run: |
@@ -465,7 +467,7 @@ jobs:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           GAS_CAPTURE_URL: ${{ secrets.LP_GATE_URL }}
           GAS_URL_QUEUE_SECRET: ${{ secrets.URL_QUEUE_SECRET_V1 }}
-          GAS_FIELD_ENRICHMENT_ENABLED: "true"
+          GAS_FIELD_ENRICHMENT_ENABLED: ${{ vars.GAS_INTEGRATION_ENABLED == 'true' && 'true' || 'false' }}
           ROUTER_FORCE_LIVEPOCKET_REPARSE_URLS: ebktx,63x1l,o41nd
         run: node bot/index.js
       - name: Test channel routing completion lightbulb
@@ -526,7 +528,7 @@ jobs:
             echo "No private state changes."
           fi
       - name: Export Router pending LivePocket URLs to GAS queue
-        if: ${{ vars.GAS_URL_QUEUE_ENABLED == 'true' }}
+        if: ${{ vars.GAS_INTEGRATION_ENABLED == 'true' && vars.GAS_URL_QUEUE_ENABLED == 'true' }}
         env:
           GAS_CAPTURE_URL: ${{ secrets.LP_GATE_URL }}
           GAS_URL_QUEUE_SECRET: ${{ secrets.URL_QUEUE_SECRET_V1 }}
@@ -535,7 +537,7 @@ jobs:
           node --check scripts/gas_url_queue_client_v1.js
           node scripts/gas_url_queue_client_v1.js enqueue data
       - name: Acknowledge processed LivePocket GAS queue items
-        if: ${{ vars.GAS_URL_QUEUE_ENABLED == 'true' }}
+        if: ${{ vars.GAS_INTEGRATION_ENABLED == 'true' && vars.GAS_URL_QUEUE_ENABLED == 'true' }}
         env:
           GAS_CAPTURE_URL: ${{ secrets.LP_GATE_URL }}
           GAS_URL_QUEUE_SECRET: ${{ secrets.URL_QUEUE_SECRET_V1 }}
